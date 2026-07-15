@@ -1,6 +1,6 @@
-import React from "react";
-import type { RashiNo_xx, HouseNo_xx, ChartPlanetToken, Point, HouseTextZone } from "../common/types";
-import { BASE_FONT_SIZE, BASE_PADDING, CENTER_ZONE_LINE_GAP, CENTER_ZONE_ROW_CAPS, DEFAULT_NORTH_HOUSE_NUMBER_COLORS, HOUSE_TEXT_ZONE_BY_INDEX, LEFT_ZONE_COL_CAPS, LEFT_ZONE_COL_INSET, LEFT_ZONE_LINE_GAP, OUTER_TOP_PAD, RIGHT_ZONE_COL_CAPS, RIGHT_ZONE_COL_INSET, RIGHT_ZONE_LINE_GAP, SUP_FONT_MIN, SUP_FONT_SCALE, SUP_RAISE_SCALE, SUP_X_SHIFT, TOP_ZONE_ROW_CAPS, ZONE_ROW_GAP, ZONE_STEP_X, type NorthChartGeometry } from "./types";
+import React, { useState } from "react";
+import type { HouseNo_xx, ChartPlanetToken, Point, HouseTextZone, Planet_xx, RashiNo_xx } from "../common/types";
+import { BASE_FONT_SIZE, BASE_PADDING, CENTER_ZONE_LINE_GAP, CENTER_ZONE_ROW_CAPS, DEFAULT_NORTH_HOUSE_NUMBER_COLORS, DARK_NORTH_PLANET_COLORS, DEFAULT_NORTH_PLANET_COLORS, HOUSE_TEXT_ZONE_BY_INDEX, LEFT_ZONE_COL_CAPS, LEFT_ZONE_COL_INSET, LEFT_ZONE_LINE_GAP, OUTER_TOP_PAD, RIGHT_ZONE_COL_CAPS, RIGHT_ZONE_COL_INSET, RIGHT_ZONE_LINE_GAP, SUP_FONT_MIN, SUP_FONT_SCALE, SUP_RAISE_SCALE, SUP_X_SHIFT, TOP_ZONE_ROW_CAPS, ZONE_ROW_GAP, ZONE_STEP_X, type NorthChartGeometry } from "./types";
 import { HOUSES_xx } from "../common/types";
 
 // ------------------------------------------------------------
@@ -27,16 +27,6 @@ function bbox(points: Point[]) {
     return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
 }
 
-function estimateLineHeight(fontSize: number) {
-    return Math.round(fontSize * 1.18);
-}
-
-function offsetXTowardRightEdge(x: number, dx = 2) {
-    return x + dx; // outward right
-}
-function offsetXTowardLeftEdge(x: number, dx = 2) {
-    return x - dx; // outward left
-}
 function offsetYTowardTopEdge(y: number, dy = 0) {
     return y - dy; // outward up
 }
@@ -93,10 +83,12 @@ function PlanetText({
     t,
     showFull,
     baseFont,
+    theme,
 }: {
     t: ChartPlanetToken;
     showFull: boolean;
     baseFont: number;
+    theme?: "light" | "dark";
 }) {
     const label = showFull ? t.planet : t.label;
 
@@ -143,34 +135,166 @@ export type NorthChartOverlayProps = {
     showFullPlanetNames?: boolean; // used later
     fontFamily?: string;
     rashiNumberColors?: Partial<Record<RashiNo_xx, string>>;
+    theme?: "light" | "dark";
+    interactive?: boolean;
+    zoomEnabled?: boolean;
+    panEnabled?: boolean;
 };
+
+interface TooltipInfo {
+    show: boolean;
+    x: number;
+    y: number;
+    content: {
+        planet?: string;
+        house?: number;
+        rashi?: number;
+        degree?: number;
+        sign?: string;
+        aspect?: string;
+    };
+}
 
 export function NorthChartOverlay({
     geom,
     showRashiNumbers = true,
-    showFullPlanetNames = false, // not used yet
+    showFullPlanetNames = false,
     fontFamily = "system-ui, -apple-system, Segoe UI, Roboto, Arial",
     rashiNumberColors,
+    theme = "light",
+    interactive = false,
+    zoomEnabled = false,
+    panEnabled = false,
 }: NorthChartOverlayProps) {
-    const baseFont = BASE_FONT_SIZE;
-    const pad = BASE_PADDING;
-    const lineH = estimateLineHeight(baseFont);
+    const [tooltip, setTooltip] = useState<TooltipInfo>({ show: false, x: 0, y: 0, content: {} });
+    const [hoveredPlanet, setHoveredPlanet] = useState<ChartPlanetToken | null>(null);
+    const [clickedPlanet, setClickedPlanet] = useState<ChartPlanetToken | null>(null);
 
-    // Chart bbox (outer-most bounds)
+    const baseFont = BASE_FONT_SIZE;
+
     const chartBB = bbox(geom.houses.flatMap((h) => h.points));
 
-    // Bottom anchor (can later move to types.ts if you want)
     const OUTER_BOTTOM_PAD = 10;
 
     const houseNumberColorMap = { ...DEFAULT_NORTH_HOUSE_NUMBER_COLORS, ...(rashiNumberColors ?? {}) };
+
+    const planetColorsMap = theme === "dark" ? DARK_NORTH_PLANET_COLORS : DEFAULT_NORTH_PLANET_COLORS;
+
+    const signNames: Record<number, string> = {
+        1: "Aries", 2: "Taurus", 3: "Gemini", 4: "Cancer",
+        5: "Leo", 6: "Virgo", 7: "Libra", 8: "Scorpio",
+        9: "Sagittarius", 10: "Capricorn", 11: "Aquarius", 12: "Pisces"
+    };
+
+    const getTooltipContent = (token: ChartPlanetToken, houseNo: number) => {
+        const hData = geom.houseMap[houseNo as HouseNo_xx];
+        const sign = signNames[hData.rashiNo_xx] || "Unknown";
+        return {
+            show: true,
+            x: 0,
+            y: 0,
+            content: {
+                planet: token.planet,
+                house: houseNo,
+                rashi: hData.rashiNo_xx,
+                degree: token.deg ? parseInt(token.deg) : 0,
+                sign,
+            }
+        };
+    };
+
+    const handlePlanetHover = (token: ChartPlanetToken, houseNo: number, x: number, y: number) => {
+        if (!interactive) return;
+        setTooltip(prev => ({ ...getTooltipContent(token, houseNo), x, y }));
+        setHoveredPlanet(token);
+    };
+
+    const handlePlanetLeave = () => {
+        if (clickedPlanet) return;
+        setTooltip({ show: false, x: 0, y: 0, content: {} });
+        setHoveredPlanet(null);
+    };
+
+    const handlePlanetClick = (token: ChartPlanetToken, houseNo: number, x: number, y: number) => {
+        if (!interactive) return;
+        if (clickedPlanet?.id === token.id) {
+            setClickedPlanet(null);
+            setTooltip({ show: false, x: 0, y: 0, content: {} });
+        } else {
+            setClickedPlanet(token);
+            setTooltip(prev => ({ ...getTooltipContent(token, houseNo), x: x + 8, y: y - 8 }));
+            setHoveredPlanet(token);
+        }
+    };
+
+    const getMouseSVGPos = (e: React.MouseEvent): { x: number; y: number } | null => {
+        const svg = (e.target as SVGElement).closest("svg");
+        if (!svg) return null;
+        const pt = svg.createSVGPoint();
+        pt.x = (e as any).clientX;
+        pt.y = (e as any).clientY;
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return null;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+        return { x: svgPt.x, y: svgPt.y };
+    };
+
+    const renderPlanetText = (t: ChartPlanetToken, x: number, y: number, textAnchor: "start" | "middle" | "end", houseNo: number) => {
+        const resolvedColor = planetColorsMap[t.planet as Planet_xx] || t.color;
+        const HIT_W = 36;
+        const HIT_H = 18;
+        return (
+            <g key={t.id}>
+                {/* Hit area rect (click only - no hover) */}
+                {interactive && (
+                    <rect
+                        x={textAnchor === "end" ? x - HIT_W : textAnchor === "middle" ? x - HIT_W / 2 : x}
+                        y={y - HIT_H / 2}
+                        width={HIT_W}
+                        height={HIT_H}
+                        fill="transparent"
+                        style={{ cursor: "pointer" }}
+                        onClick={(e) => {
+                            const pos = getMouseSVGPos(e);
+                            if (pos) handlePlanetClick(t, houseNo, pos.x, pos.y);
+                        }}
+                    />
+                )}
+                {/* Visual highlight */}
+                {interactive && hoveredPlanet?.id === t.id && (
+                    <rect
+                        x={textAnchor === "end" ? x - HIT_W : textAnchor === "middle" ? x - HIT_W / 2 : x}
+                        y={y - HIT_H / 2}
+                        width={HIT_W}
+                        height={HIT_H}
+                        fill={theme === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.06)"}
+                        rx={4}
+                    />
+                )}
+                {/* Planet text */}
+                <text
+                    x={x}
+                    y={y}
+                    fontSize={baseFont}
+                    fill={resolvedColor}
+                    fontFamily={fontFamily}
+                    dominantBaseline="middle"
+                    textAnchor={textAnchor}
+                    style={{ pointerEvents: "none", userSelect: "none" }}
+                >
+                    <PlanetText t={t} showFull={showFullPlanetNames} baseFont={baseFont} theme={theme} />
+                </text>
+            </g>
+        );
+    };
 
     return (
         <>
             {/* Rashi Numbers */}
             {showRashiNumbers &&
                 HOUSES_xx.map((houseNo, i) => {
-                    const rashiNo = geom.houseMap[houseNo].rashiNo_xx; // ✅ from forced-12 map
-                    const pt = geom.rashiNoPos[i];                   // ✅ rashi number position
+                    const rashiNo = geom.houseMap[houseNo].rashiNo_xx;
+                    const pt = geom.rashiNoPos[i];
 
                     return (
                         <text
@@ -199,7 +323,6 @@ export function NorthChartOverlay({
                     const cy = geom.houseCenters[i]?.y ?? bb.minY + bb.h / 2;
 
                     const tokens = geom.houseMap[houseNo].planets ?? [];
-                    const rashiNo = geom.houseMap[houseNo].rashiNo_xx; // ✅ from forced-12 map
 
                     const zone = (HOUSE_TEXT_ZONE_BY_INDEX[i] ?? "center") as HouseTextZone;
 
@@ -239,17 +362,7 @@ export function NorthChartOverlay({
                                                     <g key={t.id}>
                                                         {DEBUG_DOTS && <circle cx={x} cy={y} r={1.2} fill="#00f" />}
 
-                                                        <text
-                                                            x={x}
-                                                            y={y}
-                                                            fontSize={BASE_FONT_SIZE}
-                                                            fill={t.color}
-                                                            fontFamily={fontFamily}
-                                                            dominantBaseline="middle"
-                                                            textAnchor="middle"
-                                                        >
-                                                            <PlanetText t={t} showFull={showFullPlanetNames} baseFont={BASE_FONT_SIZE} />
-                                                        </text>
+                                                        {renderPlanetText(t, x, y, "middle", houseNo)}
                                                     </g>
                                                 );
                                             })}
@@ -304,17 +417,7 @@ export function NorthChartOverlay({
                                                     <g key={`${colIdx}-${t.id}`}>
                                                         {DEBUG_DOTS && <circle cx={dotX} cy={y} r={1.2} fill="#00f" />}
 
-                                                        <text
-                                                            x={textX}
-                                                            y={y}
-                                                            fontSize={BASE_FONT_SIZE}
-                                                            fill={t.color}
-                                                            fontFamily={fontFamily}
-                                                            dominantBaseline="middle"
-                                                            textAnchor="end"
-                                                        >
-                                                            <PlanetText t={t} showFull={showFullPlanetNames} baseFont={BASE_FONT_SIZE} />
-                                                        </text>
+                                                        {renderPlanetText(t, textX, y, "end", houseNo)}
                                                     </g>
                                                 );
                                             })}
@@ -368,17 +471,7 @@ export function NorthChartOverlay({
                                                     <g key={`${colIdx}-${t.id}`}>
                                                         {DEBUG_DOTS && <circle cx={dotX} cy={y} r={1.2} fill="#00f" />}
 
-                                                        <text
-                                                            x={textX}
-                                                            y={y}
-                                                            fontSize={BASE_FONT_SIZE}
-                                                            fill={t.color}
-                                                            fontFamily={fontFamily}
-                                                            dominantBaseline="middle"
-                                                            textAnchor="start"
-                                                        >
-                                                            <PlanetText t={t} showFull={showFullPlanetNames} baseFont={BASE_FONT_SIZE} />
-                                                        </text>
+                                                        {renderPlanetText(t, textX, y, "start", houseNo)}
                                                     </g>
                                                 );
                                             })}
@@ -415,17 +508,7 @@ export function NorthChartOverlay({
                                                 return (
                                                     <g key={t.id}>
                                                         {DEBUG_DOTS && <circle cx={x} cy={y} r={1.2} fill="#00f" />}
-                                                        <text
-                                                            x={x}
-                                                            y={y}
-                                                            fontSize={baseFont}
-                                                            fill={t.color}
-                                                            fontFamily={fontFamily}
-                                                            dominantBaseline="middle"
-                                                            textAnchor="middle"
-                                                        >
-                                                            <PlanetText t={t} showFull={showFullPlanetNames} baseFont={baseFont} />
-                                                        </text>
+                                                        {renderPlanetText(t, x, y, "middle", houseNo)}
                                                     </g>
                                                 );
                                             })}
@@ -460,17 +543,7 @@ export function NorthChartOverlay({
                                                 return (
                                                     <g key={t.id}>
                                                         {DEBUG_DOTS && <circle cx={x} cy={y} r={1.2} fill="#00f" />}
-                                                        <text
-                                                            x={x}
-                                                            y={y}
-                                                            fontSize={baseFont}
-                                                            fill={t.color}
-                                                            fontFamily={fontFamily}
-                                                            dominantBaseline="middle"
-                                                            textAnchor="middle"
-                                                        >
-                                                            <PlanetText t={t} showFull={showFullPlanetNames} baseFont={baseFont} />
-                                                        </text>
+                                                        {renderPlanetText(t, x, y, "middle", houseNo)}
                                                     </g>
                                                 );
                                             })}
@@ -543,6 +616,76 @@ export function NorthChartOverlay({
                     );
                 })}
             </g>
+
+            {/* Click-outside backdrop to dismiss pinned tooltip */}
+            {interactive && clickedPlanet && (
+                <rect
+                    x={chartBB.minX - 20}
+                    y={chartBB.minY - 20}
+                    width={chartBB.w + 40}
+                    height={chartBB.h + 40}
+                    fill="transparent"
+                    onClick={() => {
+                        setClickedPlanet(null);
+                        setHoveredPlanet(null);
+                        setTooltip({ show: false, x: 0, y: 0, content: {} });
+                    }}
+                />
+            )}
+            {/* Interactive Tooltip */}
+            {interactive && (tooltip.show || clickedPlanet) && tooltip.content.planet && (
+                <g>
+                    <rect
+                        x={tooltip.x - 5}
+                        y={tooltip.y - 38}
+                        width={180}
+                        height={48}
+                        rx={6}
+                        fill={theme === "dark" ? "#333" : "#fff"}
+                        stroke={theme === "dark" ? "#555" : "#ccc"}
+                        strokeWidth={1}
+                        filter="url(#tooltipShadow)"
+                    />
+                    <text
+                        x={tooltip.x + 85}
+                        y={tooltip.y - 22}
+                        fontSize={12}
+                        fontWeight="bold"
+                        fill={planetColorsMap[tooltip.content.planet as Planet_xx] || "#ff9900"}
+                        fontFamily={fontFamily}
+                        textAnchor="middle"
+                    >
+                        {tooltip.content.planet}
+                    </text>
+                    <text
+                        x={tooltip.x + 85}
+                        y={tooltip.y - 6}
+                        fontSize={10}
+                        fill={theme === "dark" ? "#ccc" : "#555"}
+                        fontFamily={fontFamily}
+                        textAnchor="middle"
+                    >
+                        House {tooltip.content.house} · {tooltip.content.sign}
+                    </text>
+                    <text
+                        x={tooltip.x + 85}
+                        y={tooltip.y + 6}
+                        fontSize={10}
+                        fill={theme === "dark" ? "#aaa" : "#888"}
+                        fontFamily={fontFamily}
+                        textAnchor="middle"
+                    >
+                        {tooltip.content.rashi && `Sign ${tooltip.content.rashi} · `}{tooltip.content.degree}°
+                    </text>
+                </g>
+            )}
+
+            {/* Filter for tooltip shadow */}
+            <defs>
+                <filter id="tooltipShadow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx={0} dy={2} stdDeviation={3} floodOpacity={0.3} />
+                </filter>
+            </defs>
         </>
     );
 }

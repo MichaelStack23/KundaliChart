@@ -1,6 +1,6 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { NorthChartJson, Planet_xx, RashiNo_xx } from "../common";
-import { DEFAULT_NORTH_PLANET_COLORS } from "./types";
+import { DEFAULT_NORTH_PLANET_COLORS, DEFAULT_NORTH_HOUSE_NUMBER_COLORS } from "./types";
 import { useNorthChartGeometry } from "./useNorthChartGeometry";
 import { NorthChartFrame } from "./NorthChartFrame";
 import { NorthChartOverlay } from "./NorthChartOverlay";
@@ -18,6 +18,12 @@ export type NorthIndianChartProps = {
   fill?: string;
   planetColors?: Partial<Record<Planet_xx, string>>;
   rashiNumberColors?: Partial<Record<RashiNo_xx, string>>;
+
+  // theme
+  theme?: "light" | "dark";
+  interactive?: boolean;
+  zoomEnabled?: boolean;
+  panEnabled?: boolean;
 };
 
 export function NorthIndianChart({
@@ -28,19 +34,40 @@ export function NorthIndianChart({
   borderColor = "#e37b2d",
   fill = "url(#northGrad)",
   planetColors,
-  rashiNumberColors
+  rashiNumberColors,
+  theme = "light",
+  interactive = false,
+  zoomEnabled = false,
+  panEnabled = false
 }: NorthIndianChartProps) {
+  const isDark = theme === "dark";
+
   const planetColorsMap = { ...DEFAULT_NORTH_PLANET_COLORS, ...(planetColors ?? {}) };
+  const rashiNumberColorsMap = isDark
+    ? { ...DEFAULT_NORTH_HOUSE_NUMBER_COLORS, ...(rashiNumberColors ?? {}) }
+    : { ...DEFAULT_NORTH_HOUSE_NUMBER_COLORS, ...(rashiNumberColors ?? {}) };
+
   const geom = useNorthChartGeometry({ padding: 10, chartData, ...planetColorsMap });
 
   return (
     <>
-
-      <svg width={size} height={size} viewBox={geom.viewBox} role="img" aria-label="North Indian Rashi chart">
+      <svg
+        width={size}
+        height={size}
+        viewBox={geom.viewBox}
+        role="img"
+        aria-label="North Indian Rashi chart"
+        className={`north-chart ${theme} ${interactive ? "interactive" : ""}`}
+        style={zoomEnabled ? { cursor: "move" } : undefined}
+      >
         <defs>
           <linearGradient id="northGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="100%" stopColor="#fff3e8" />
+            <stop offset="0%" stopColor={isDark ? "#2d2d2d" : "#ffffff"} />
+            <stop offset="100%" stopColor={isDark ? "#1a1a1a" : "#fff3e8"} />
+          </linearGradient>
+          <linearGradient id="northGradDark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#2d2d2d" />
+            <stop offset="100%" stopColor="#1a1a1a" />
           </linearGradient>
         </defs>
 
@@ -50,18 +77,13 @@ export function NorthIndianChart({
           geom={geom}
           showRashiNumbers={showRashiNumbers}
           showFullPlanetNames={showFullPlanetNames}
-          rashiNumberColors={rashiNumberColors}
+          rashiNumberColors={rashiNumberColorsMap}
+          theme={theme}
+          interactive={interactive}
+          zoomEnabled={zoomEnabled}
+          panEnabled={panEnabled}
         />
       </svg>
-      {/* <pre style={{
-        backgroundColor: '#f4f4f4',
-        padding: '10px',
-        borderRadius: '5px',
-        overflowX: 'auto',
-        fontSize: '14px'
-      }}>
-        {JSON.stringify(geom, null, 2)}
-      </pre> */}
     </>
   );
 }

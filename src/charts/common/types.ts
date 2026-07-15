@@ -134,15 +134,27 @@ export type NorthChartHouseMapUI = Record<HouseNo_xx, NorthChartHouseUI>;
 
 
 export const DEFAULT_PLANET_COLORS: Record<Planet_xx, string> = {
-  Sun: "#2f6bff",
-  Moon: "#2f6bff",
-  Mars: "#2f6bff",
-  Mercury: "#2f6bff",
-  Jupiter: "#2f6bff",
-  Venus: "#2f6bff",
-  Saturn: "#2f6bff",
-  Rahu: "#2f6bff",
-  Ketu: "#2f6bff",
+  Sun: "#FF9900",
+  Moon: "#6B7279",
+  Mars: "#FF5733",
+  Mercury: "#1E90FF",
+  Jupiter: "#FFD700",
+  Venus: "#FF69B4",
+  Saturn: "#8B4513",
+  Rahu: "#4682B4",
+  Ketu: "#32CD32",
+};
+
+export const DARK_PLANET_COLORS: Record<Planet_xx, string> = {
+  Sun: "#FFA726",
+  Moon: "#9E9E9E",
+  Mars: "#FF7043",
+  Mercury: "#42A5F5",
+  Jupiter: "#FFEE58",
+  Venus: "#F06292",
+  Saturn: "#A1887F",
+  Rahu: "#64B5F6",
+  Ketu: "#81C784",
 };
 
 export const DEFAULT_RASHI_NUMBER_COLORS: Record<RashiNo_xx, string> = {
@@ -158,4 +170,19 @@ export const DEFAULT_RASHI_NUMBER_COLORS: Record<RashiNo_xx, string> = {
   10: "#ff001e",
   11: "#ff001e",
   12: "#ff001e",
+};
+
+export const DARK_RASHI_NUMBER_COLORS: Record<RashiNo_xx, string> = {
+  1: "#ff5252",
+  2: "#ff5252",
+  3: "#ff5252",
+  4: "#ff5252",
+  5: "#ff5252",
+  6: "#ff5252",
+  7: "#ff5252",
+  8: "#ff5252",
+  9: "#ff5252",
+  10: "#ff5252",
+  11: "#ff5252",
+  12: "#ff5252",
 };

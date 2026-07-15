@@ -1,5 +1,5 @@
 // src/charts/north/types.ts
-import type { HouseNo_xx, HousePolygon, HouseTextZone, NorthChartHouseMapUI, NorthChartJson, Planet_xx, Point, RashiNo_xx } from "../common/types";
+import type { HousePolygon, HouseTextZone, NorthChartHouseMapUI, NorthChartJson, Planet_xx, Point } from "../common/types";
 
 /**
  * Fixed placement zones per polygon slot index (0..11).
@@ -67,15 +67,27 @@ export type { Point };
 
 
 export const DEFAULT_NORTH_PLANET_COLORS: Record<Planet_xx, string> = {
-  Sun: "#2f6bff",
-  Moon: "#2f6bff",
-  Mars: "#2f6bff",
-  Mercury: "#2f6bff",
-  Jupiter: "#2f6bff",
-  Venus: "#2f6bff",
-  Saturn: "#2f6bff",
-  Rahu: "#2f6bff",
-  Ketu: "#2f6bff",
+  Sun: "#FF9900",
+  Moon: "#6B7279",
+  Mars: "#FF5733",
+  Mercury: "#1E90FF",
+  Jupiter: "#FFD700",
+  Venus: "#FF69B4",
+  Saturn: "#8B4513",
+  Rahu: "#4682B4",
+  Ketu: "#32CD32",
+};
+
+export const DARK_NORTH_PLANET_COLORS: Record<Planet_xx, string> = {
+  Sun: "#FFA726",
+  Moon: "#9E9E9E",
+  Mars: "#FF7043",
+  Mercury: "#42A5F5",
+  Jupiter: "#FFEE58",
+  Venus: "#F06292",
+  Saturn: "#A1887F",
+  Rahu: "#64B5F6",
+  Ketu: "#81C784",
 };
 
 export const DEFAULT_NORTH_HOUSE_NUMBER_COLORS: Record<number, string> = {
@@ -92,4 +104,21 @@ export const DEFAULT_NORTH_HOUSE_NUMBER_COLORS: Record<number, string> = {
   11: "#3f13d2",
   12: "#3f13d2",
 };
+
+export const DARK_NORTH_HOUSE_NUMBER_COLORS: Record<number, string> = {
+  1: "#5d27d2",
+  2: "#5d27d2",
+  3: "#5d27d2",
+  4: "#5d27d2",
+  5: "#5d27d2",
+  6: "#5d27d2",
+  7: "#5d27d2",
+  8: "#5d27d2",
+  9: "#5d27d2",
+  10: "#5d27d2",
+  11: "#5d27d2",
+  12: "#5d27d2",
+};
+
+export type ChartTheme = "light" | "dark";
 
