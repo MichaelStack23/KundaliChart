@@ -1,56 +1,93 @@
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
 import {
-  DEFAULT_PLANET_COLORS,
-  DEFAULT_RASHI_NUMBER_COLORS,
   DARK_PLANET_COLORS,
   DARK_RASHI_NUMBER_COLORS,
-  type HouseNo_xx,
+  DEFAULT_PLANET_COLORS,
+  DEFAULT_RASHI_NUMBER_COLORS,
+  type NorthChartJson,
+  type NumberModeJson,
+  type NumberModeTable,
 } from "./charts/common";
-import { generateNorthChartJson } from "./data/generatorSampleData";
-import { NorthIndianChart } from "./charts/north/NorthIndianChart";
+import { NorthIndianChart, type ChartMode } from "./charts/north/NorthIndianChart";
+import numberModeDataJson from "./data/numberModeData.json";
+import rashiModeDataJson from "./data/rashiModeData.json";
 
-const HOUSE_LIST: HouseNo_xx[] = [1, 4, 7, 10, 2, 12, 6, 8, 3, 5, 9, 11];
+const rashiModeData = rashiModeDataJson as NorthChartJson;
+const numberModeData = numberModeDataJson as NumberModeJson;
+
+// function NumberModeTableView({ table }: { table: NumberModeTable }) {
+//   return (
+//     <section className="numberTable" aria-label={`${table.masterHeading} number mode table`}>
+//       <h2>{table.masterHeading}</h2>
+//       <div className="numberTableScroll">
+//         <table>
+//           <thead><tr>{table.columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead>
+//           <tbody>
+//             {table.rows.map((row) => (
+//               <tr key={row.planet} className={row.planet === "Total" ? "totalRow" : undefined}>
+//                 {table.columns.map((column) => <td key={column.key}>{row[column.key]}</td>)}
+//               </tr>
+//             ))}
+//           </tbody>
+//         </table>
+//       </div>
+//     </section>
+//   );
+// }
+
+function NumberModeLegend() {
+  return (
+    <aside className="numberLegend" aria-label="Number mode legend">
+      <h2><span className="legendSquare indicator" />Indicator</h2>
+      <p><span className="legendDot auspicious" />Auspicious (5–9)</p>
+      <p><span className="legendDot inauspicious" />Inauspicious (0–3)</p>
+      <p><span className="legendDot mixed" />Mixed (4)</p>
+      <h2><span className="legendSquare significator" />Signification</h2>
+      <p><span className="legendDot mother" />Mother</p>
+      <p><span className="legendDot mind" />Mind</p>
+      <p><span className="legendDot eye" />Eye</p>
+    </aside>
+  );
+}
 
 export default function App() {
   const [size, setSize] = useState(430);
+  const [mode, setMode] = useState<ChartMode>("rashi");
+  const [selectedTableIndex, setSelectedTableIndex] = useState(0);
   const [showRashiNumbers, setShowRashiNumbers] = useState(true);
-  const [theme, setTheme] = useState("light");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [interactiveMode, setInteractiveMode] = useState(false);
   const [zoomEnabled, setZoomEnabled] = useState(false);
-  const [selectedChart, setSelectedChart] = useState<number | null>(null);
 
-  // ONE knob for all charts
-  const [planetsPerHouse, setPlanetsPerHouse] = useState(9);
-
-  const getPlanetColors = () => {
-    return theme === "dark" ? DARK_PLANET_COLORS : DEFAULT_PLANET_COLORS;
-  };
-
-  const getRashiColors = () => {
-    return theme === "dark" ? DARK_RASHI_NUMBER_COLORS : DEFAULT_RASHI_NUMBER_COLORS;
-  };
-
-  // Build 12 different NorthChartJson objects (each chart targets a different house)
   useEffect(() => {
     document.body.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
-  const chartsByHouse = useMemo(() => {
-    return HOUSE_LIST.map((houseNo, idx) =>
-      generateNorthChartJson({
-        planetsPerHouse,
-        targetHouseNo: houseNo,
-        seed: 10 + idx,
-      })
-    );
-  }, [planetsPerHouse]);
-
   return (
-    <div className="page">
-      <h1>North Indian Rashi Chart Gallery</h1>
+    <main className="page">
+      <h1>North Indian Chart</h1>
 
       <div className="controls">
+        <label>
+          Display mode
+          <select value={mode} onChange={(event) => setMode(event.target.value as ChartMode)}>
+            <option value="rashi">Rashi</option>
+            <option value="number">Number</option>
+          </select>
+        </label>
+
+        {mode === "number" && (
+          <label>
+            Reference planet
+            <select value={selectedTableIndex} onChange={(event) => setSelectedTableIndex(Number(event.target.value))}>
+              {numberModeData.tables.map((table, index) => (
+                <option key={table.masterHeading} value={index}>{table.masterHeading}</option>
+              ))}
+            </select>
+          </label>
+        )}
+
         <label>
           Size: {size}px
           <input
@@ -58,18 +95,7 @@ export default function App() {
             min={220}
             max={520}
             value={size}
-            onChange={(e) => setSize(Number(e.target.value))}
-          />
-        </label>
-
-        <label>
-          Planets/House: {planetsPerHouse}
-          <input
-            type="range"
-            min={1}
-            max={9}
-            value={planetsPerHouse}
-            onChange={(e) => setPlanetsPerHouse(Number(e.target.value))}
+            onChange={(event) => setSize(Number(event.target.value))}
           />
         </label>
 
@@ -77,104 +103,60 @@ export default function App() {
           <input
             type="checkbox"
             checked={showRashiNumbers}
-            onChange={(e) => setShowRashiNumbers(e.target.checked)}
+            onChange={(event) => setShowRashiNumbers(event.target.checked)}
           />
-          Show rashi numbers
+          Show {mode === "number" ? "number totals" : "rashi numbers"}
         </label>
 
         <label className="checkbox">
           <input
             type="checkbox"
             checked={theme === "dark"}
-            onChange={(e) => setTheme(e.target.checked ? "dark" : "light")}
+            onChange={(event) => setTheme(event.target.checked ? "dark" : "light")}
           />
-          Dark Mode
+          Dark mode
         </label>
 
         <label className="checkbox">
           <input
             type="checkbox"
             checked={interactiveMode}
-            onChange={(e) => setInteractiveMode(e.target.checked)}
+            onChange={(event) => setInteractiveMode(event.target.checked)}
           />
-          Interactive Mode
+          Interactive mode
         </label>
 
         <label className="checkbox">
           <input
             type="checkbox"
             checked={zoomEnabled}
-            onChange={(e) => setZoomEnabled(e.target.checked)}
+            onChange={(event) => setZoomEnabled(event.target.checked)}
           />
-          Zoom Enabled
+          Zoom enabled
         </label>
-
-        <button
-          onClick={() => {
-            setTheme(theme === "dark" ? "light" : "dark");
-            setInteractiveMode(false);
-            setZoomEnabled(false);
-          }}
-          style={{ padding: "8px 16px", marginLeft: "10px", backgroundColor: "#007bff", color: "white", border: "none", borderRadius: "4px", cursor: "pointer" }}
-        >
-          Reset Settings
-        </button>
       </div>
 
-      <div className="chartGrid">
-        {HOUSE_LIST.map((houseNo, idx) => (
-          <div
-            key={houseNo}
-            className="chartWrap"
-            onClick={() => setSelectedChart(selectedChart === houseNo ? null : houseNo)}
-            style={{
-              width: size + 20,
-              border: selectedChart === houseNo
-                ? "2px solid #ff9900"
-                : "1px solid #f2c2a3",
-              borderRadius: 12,
-              background: theme === "dark" ? "#1a1a1a" : "#fff",
-              boxShadow: selectedChart === houseNo
-                ? "0 0 12px rgba(255,153,0,0.3)"
-                : "none",
-              cursor: "pointer",
-              transition: "all 0.3s ease",
-            }}
-          >
-            <div style={{ fontSize: 12, marginBottom: 8 }}>
-              <b style={{ color: theme === "dark" ? "#ff9900" : "#333" }}>House {houseNo}</b>
-            </div>
+      {/* {mode === "number" && <NumberModeTableView table={numberModeData.tables[selectedTableIndex]} />} */}
 
-            <NorthIndianChart
-              size={size}
-              chartData={chartsByHouse[idx]}
-              showRashiNumbers={showRashiNumbers}
-              planetColors={getPlanetColors()}
-              rashiNumberColors={getRashiColors()}
-              theme={theme as "light" | "dark"}
-              interactive={interactiveMode}
-              zoomEnabled={zoomEnabled}
-              panEnabled={true}
-            />
-          </div>
-        ))}
+      <div className={mode === "number" ? "numberModeChartArea" : undefined}>
+        {mode === "number" && <NumberModeLegend />}
+        <div className="chartWrap" style={{ width: size + 20 }}>
+          <NorthIndianChart
+            size={size}
+            mode={mode}
+            chartData={rashiModeData}
+            numberModeData={mode === "number" ? numberModeData : undefined}
+            numberModeTableIndex={selectedTableIndex}
+            showRashiNumbers={showRashiNumbers}
+            planetColors={theme === "dark" ? DARK_PLANET_COLORS : DEFAULT_PLANET_COLORS}
+            rashiNumberColors={theme === "dark" ? DARK_RASHI_NUMBER_COLORS : DEFAULT_RASHI_NUMBER_COLORS}
+            theme={theme}
+            interactive={interactiveMode}
+            zoomEnabled={zoomEnabled}
+            panEnabled
+          />
+        </div>
       </div>
-
-      <div className="note" style={{
-        backgroundColor: theme === "dark" ? "#2d2d2d" : "#f4f4f4",
-        borderRadius: "8px",
-        padding: "16px",
-        marginTop: "20px"
-      }}>
-        <p>
-          <strong>🎨 Features:</strong> Click <strong>Dark Mode</strong> for better visibility. Use 
-          <strong>Interactive Mode</strong> to hover over planets for details. <strong>Zoom Enabled</strong> 
-          allows you to pan and zoom into specific chart areas.
-        </p>
-        <p>
-          <strong>🌈 Planet Colors:</strong> Each planet has its own distinctive color for easy identification.
-        </p>
-      </div>
-    </div>
+    </main>
   );
 }

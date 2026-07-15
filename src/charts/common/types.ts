@@ -134,7 +134,7 @@ export type NorthChartHouseMapUI = Record<HouseNo_xx, NorthChartHouseUI>;
 
 
 export const DEFAULT_PLANET_COLORS: Record<Planet_xx, string> = {
-  Sun: "#FF9900",
+  Sun: "#ff9900",
   Moon: "#6B7279",
   Mars: "#FF5733",
   Mercury: "#1E90FF",
@@ -143,6 +143,29 @@ export const DEFAULT_PLANET_COLORS: Record<Planet_xx, string> = {
   Saturn: "#8B4513",
   Rahu: "#4682B4",
   Ketu: "#32CD32",
+};
+
+// ------------------------------------------- //
+// Number Mode data types (aspect counts table)
+// ------------------------------------------- //
+export type NumberModeColumn = {
+  key: string;
+  label: string;
+};
+
+export type NumberModeRow = {
+  planet: string;
+  [key: string]: number | string;
+};
+
+export type NumberModeTable = {
+  masterHeading: string;
+  columns: NumberModeColumn[];
+  rows: NumberModeRow[];
+};
+
+export type NumberModeJson = {
+  tables: NumberModeTable[];
 };
 
 export const DARK_PLANET_COLORS: Record<Planet_xx, string> = {

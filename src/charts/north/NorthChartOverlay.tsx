@@ -1,7 +1,8 @@
-import React, { useState } from "react";
-import type { HouseNo_xx, ChartPlanetToken, Point, HouseTextZone, Planet_xx, RashiNo_xx } from "../common/types";
+import React, { useState, useMemo } from "react";
+import type { HouseNo_xx, ChartPlanetToken, Point, HouseTextZone, Planet_xx, RashiNo_xx, NumberModeJson } from "../common/types";
 import { BASE_FONT_SIZE, BASE_PADDING, CENTER_ZONE_LINE_GAP, CENTER_ZONE_ROW_CAPS, DEFAULT_NORTH_HOUSE_NUMBER_COLORS, DARK_NORTH_PLANET_COLORS, DEFAULT_NORTH_PLANET_COLORS, HOUSE_TEXT_ZONE_BY_INDEX, LEFT_ZONE_COL_CAPS, LEFT_ZONE_COL_INSET, LEFT_ZONE_LINE_GAP, OUTER_TOP_PAD, RIGHT_ZONE_COL_CAPS, RIGHT_ZONE_COL_INSET, RIGHT_ZONE_LINE_GAP, SUP_FONT_MIN, SUP_FONT_SCALE, SUP_RAISE_SCALE, SUP_X_SHIFT, TOP_ZONE_ROW_CAPS, ZONE_ROW_GAP, ZONE_STEP_X, type NorthChartGeometry } from "./types";
 import { HOUSES_xx } from "../common/types";
+import type { ChartMode } from "./NorthIndianChart";
 
 // ------------------------------------------------------------
 // Debug toggles
@@ -129,16 +130,25 @@ function PlanetText({
     );
 }
 
+const RASHI_TO_COLUMN_KEY: Record<number, string> = {
+  1: "ar", 2: "ta", 3: "ge", 4: "ca",
+  5: "le", 6: "vi", 7: "li", 8: "sc",
+  9: "sa", 10: "cp", 11: "aq", 12: "pi",
+};
+
 export type NorthChartOverlayProps = {
-    geom: NorthChartGeometry;
-    showRashiNumbers?: boolean;
-    showFullPlanetNames?: boolean; // used later
-    fontFamily?: string;
-    rashiNumberColors?: Partial<Record<RashiNo_xx, string>>;
-    theme?: "light" | "dark";
-    interactive?: boolean;
-    zoomEnabled?: boolean;
-    panEnabled?: boolean;
+  geom: NorthChartGeometry;
+  mode?: ChartMode;
+  numberModeData?: NumberModeJson;
+  numberModeTableIndex?: number;
+  showRashiNumbers?: boolean;
+  showFullPlanetNames?: boolean;
+  fontFamily?: string;
+  rashiNumberColors?: Partial<Record<RashiNo_xx, string>>;
+  theme?: "light" | "dark";
+  interactive?: boolean;
+  zoomEnabled?: boolean;
+  panEnabled?: boolean;
 };
 
 interface TooltipInfo {
@@ -156,15 +166,18 @@ interface TooltipInfo {
 }
 
 export function NorthChartOverlay({
-    geom,
-    showRashiNumbers = true,
-    showFullPlanetNames = false,
-    fontFamily = "system-ui, -apple-system, Segoe UI, Roboto, Arial",
-    rashiNumberColors,
-    theme = "light",
-    interactive = false,
-    zoomEnabled = false,
-    panEnabled = false,
+  geom,
+  mode = "rashi",
+  numberModeData,
+  numberModeTableIndex = 0,
+  showRashiNumbers = true,
+  showFullPlanetNames = false,
+  fontFamily = "system-ui, -apple-system, Segoe UI, Roboto, Arial",
+  rashiNumberColors,
+  theme = "light",
+  interactive = false,
+  zoomEnabled = false,
+  panEnabled = false,
 }: NorthChartOverlayProps) {
     const [tooltip, setTooltip] = useState<TooltipInfo>({ show: false, x: 0, y: 0, content: {} });
     const [hoveredPlanet, setHoveredPlanet] = useState<ChartPlanetToken | null>(null);
@@ -173,12 +186,36 @@ export function NorthChartOverlay({
     const baseFont = BASE_FONT_SIZE;
 
     const chartBB = bbox(geom.houses.flatMap((h) => h.points));
+    const TOOLTIP_WIDTH = 168;
+    const TOOLTIP_HEIGHT = 58;
+    const TOOLTIP_MARGIN = 8;
 
     const OUTER_BOTTOM_PAD = 10;
 
     const houseNumberColorMap = { ...DEFAULT_NORTH_HOUSE_NUMBER_COLORS, ...(rashiNumberColors ?? {}) };
 
     const planetColorsMap = theme === "dark" ? DARK_NORTH_PLANET_COLORS : DEFAULT_NORTH_PLANET_COLORS;
+
+    // Number mode: extract totals per house from the selected table's Total row.
+    const numberModeTotals = useMemo(() => {
+      if (!numberModeData?.tables?.length) return null;
+      const table = numberModeData.tables[numberModeTableIndex] ?? numberModeData.tables[0];
+      const totalRow = table.rows.find((r) => r.planet === "Total");
+      if (!totalRow) return null;
+      const result: Partial<Record<number, number>> = {};
+      for (let i = 1; i <= 12; i++) {
+        const colKey = RASHI_TO_COLUMN_KEY[i];
+        const val = totalRow[colKey];
+        result[i] = typeof val === "number" ? val : 0;
+      }
+      return result;
+    }, [numberModeData, numberModeTableIndex]);
+
+    const getNumberModeColor = (total: number) => {
+      if (total >= 5) return "#f58b5a";
+      if (total === 4) return "#69c5b6";
+      return "#55a7d4";
+    };
 
     const signNames: Record<number, string> = {
         1: "Aries", 2: "Taurus", 3: "Gemini", 4: "Cancer",
@@ -203,9 +240,23 @@ export function NorthChartOverlay({
         };
     };
 
+    const getTooltipPosition = (x: number, y: number) => {
+        const minX = chartBB.minX + TOOLTIP_MARGIN;
+        const maxX = chartBB.maxX - TOOLTIP_WIDTH - TOOLTIP_MARGIN;
+        const minY = chartBB.minY + TOOLTIP_MARGIN;
+        const maxY = chartBB.maxY - TOOLTIP_HEIGHT - TOOLTIP_MARGIN;
+        const preferredX = x + 12;
+        const preferredY = y - TOOLTIP_HEIGHT - 12;
+
+        return {
+            x: Math.max(minX, Math.min(preferredX, maxX)),
+            y: Math.max(minY, Math.min(preferredY < minY ? y + 12 : preferredY, maxY)),
+        };
+    };
+
     const handlePlanetHover = (token: ChartPlanetToken, houseNo: number, x: number, y: number) => {
         if (!interactive) return;
-        setTooltip(prev => ({ ...getTooltipContent(token, houseNo), x, y }));
+        setTooltip({ ...getTooltipContent(token, houseNo), ...getTooltipPosition(x, y) });
         setHoveredPlanet(token);
     };
 
@@ -222,7 +273,7 @@ export function NorthChartOverlay({
             setTooltip({ show: false, x: 0, y: 0, content: {} });
         } else {
             setClickedPlanet(token);
-            setTooltip(prev => ({ ...getTooltipContent(token, houseNo), x: x + 8, y: y - 8 }));
+            setTooltip({ ...getTooltipContent(token, houseNo), ...getTooltipPosition(x, y) });
             setHoveredPlanet(token);
         }
     };
@@ -245,7 +296,7 @@ export function NorthChartOverlay({
         const HIT_H = 18;
         return (
             <g key={t.id}>
-                {/* Hit area rect (click only - no hover) */}
+                {/* Generous hit area makes each planet easy to hover or select. */}
                 {interactive && (
                     <rect
                         x={textAnchor === "end" ? x - HIT_W : textAnchor === "middle" ? x - HIT_W / 2 : x}
@@ -258,6 +309,16 @@ export function NorthChartOverlay({
                             const pos = getMouseSVGPos(e);
                             if (pos) handlePlanetClick(t, houseNo, pos.x, pos.y);
                         }}
+                        onMouseEnter={(e) => {
+                            const pos = getMouseSVGPos(e);
+                            if (pos) handlePlanetHover(t, houseNo, pos.x, pos.y);
+                        }}
+                        onMouseMove={(e) => {
+                            if (clickedPlanet) return;
+                            const pos = getMouseSVGPos(e);
+                            if (pos) handlePlanetHover(t, houseNo, pos.x, pos.y);
+                        }}
+                        onMouseLeave={handlePlanetLeave}
                     />
                 )}
                 {/* Visual highlight */}
@@ -269,6 +330,7 @@ export function NorthChartOverlay({
                         height={HIT_H}
                         fill={theme === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.06)"}
                         rx={4}
+                        style={{ pointerEvents: "none" }}
                     />
                 )}
                 {/* Planet text */}
@@ -278,6 +340,7 @@ export function NorthChartOverlay({
                     fontSize={baseFont}
                     fill={resolvedColor}
                     fontFamily={fontFamily}
+                    fontWeight={mode === "rashi" ? "bold" : undefined}
                     dominantBaseline="middle"
                     textAnchor={textAnchor}
                     style={{ pointerEvents: "none", userSelect: "none" }}
@@ -290,11 +353,53 @@ export function NorthChartOverlay({
 
     return (
         <>
-            {/* Rashi Numbers */}
+            {/* Rashi Numbers / Number Mode Circles */}
             {showRashiNumbers &&
                 HOUSES_xx.map((houseNo, i) => {
                     const rashiNo = geom.houseMap[houseNo].rashiNo_xx;
                     const pt = geom.rashiNoPos[i];
+                    const isNumberMode = mode === "number" && numberModeTotals;
+
+                    if (isNumberMode) {
+                        const total = numberModeTotals![houseNo] ?? 0;
+                        const circleRadius = baseFont * 0.85;
+                        const markerPt = geom.houseCenters[i] ?? pt;
+                        return (
+                            <g key={`rashi-${houseNo}`}>
+                                <text
+                                    x={pt.x}
+                                    y={pt.y}
+                                    fontSize={baseFont}
+                                    fill={theme === "dark" ? "#f8fafc" : "#1f2937"}
+                                    fontFamily={fontFamily}
+                                    fontWeight="bold"
+                                    textAnchor="middle"
+                                    dominantBaseline="middle"
+                                >
+                                    {rashiNo}
+                                </text>
+                                <circle
+                                    cx={markerPt.x}
+                                    cy={markerPt.y}
+                                    r={circleRadius}
+                                    fill={getNumberModeColor(total)}
+                                />
+                                <text
+                                    x={markerPt.x}
+                                    y={markerPt.y}
+                                    fontSize={baseFont}
+                                    fill="#fff"
+                                    fontFamily={fontFamily}
+                                    fontWeight="bold"
+                                    textAnchor="middle"
+                                    dominantBaseline="central"
+                                    style={{ pointerEvents: "none", userSelect: "none" }}
+                                >
+                                    {total}
+                                </text>
+                            </g>
+                        );
+                    }
 
                     return (
                         <text
@@ -304,6 +409,7 @@ export function NorthChartOverlay({
                             fontSize={baseFont}
                             fill={houseNumberColorMap?.[rashiNo] ?? "#39d213"}
                             fontFamily={fontFamily}
+                            fontWeight="bold"
                             textAnchor="middle"
                             dominantBaseline="middle"
                         >
@@ -312,7 +418,7 @@ export function NorthChartOverlay({
                     );
                 })}
             <g>
-                {HOUSES_xx.map((houseNo, i) => {
+                {mode === "rashi" && HOUSES_xx.map((houseNo, i) => {
                     const houseNoIndex = houseNo - 1
                     const housePoly = geom.houses[houseNoIndex]
                     const bb = bbox(housePoly.points);
@@ -634,12 +740,12 @@ export function NorthChartOverlay({
             )}
             {/* Interactive Tooltip */}
             {interactive && (tooltip.show || clickedPlanet) && tooltip.content.planet && (
-                <g>
+                <g pointerEvents="none">
                     <rect
-                        x={tooltip.x - 5}
-                        y={tooltip.y - 38}
-                        width={180}
-                        height={48}
+                        x={tooltip.x}
+                        y={tooltip.y}
+                        width={TOOLTIP_WIDTH}
+                        height={TOOLTIP_HEIGHT}
                         rx={6}
                         fill={theme === "dark" ? "#333" : "#fff"}
                         stroke={theme === "dark" ? "#555" : "#ccc"}
@@ -647,8 +753,8 @@ export function NorthChartOverlay({
                         filter="url(#tooltipShadow)"
                     />
                     <text
-                        x={tooltip.x + 85}
-                        y={tooltip.y - 22}
+                        x={tooltip.x + TOOLTIP_WIDTH / 2}
+                        y={tooltip.y + 18}
                         fontSize={12}
                         fontWeight="bold"
                         fill={planetColorsMap[tooltip.content.planet as Planet_xx] || "#ff9900"}
@@ -658,8 +764,8 @@ export function NorthChartOverlay({
                         {tooltip.content.planet}
                     </text>
                     <text
-                        x={tooltip.x + 85}
-                        y={tooltip.y - 6}
+                        x={tooltip.x + TOOLTIP_WIDTH / 2}
+                        y={tooltip.y + 35}
                         fontSize={10}
                         fill={theme === "dark" ? "#ccc" : "#555"}
                         fontFamily={fontFamily}
@@ -668,8 +774,8 @@ export function NorthChartOverlay({
                         House {tooltip.content.house} · {tooltip.content.sign}
                     </text>
                     <text
-                        x={tooltip.x + 85}
-                        y={tooltip.y + 6}
+                        x={tooltip.x + TOOLTIP_WIDTH / 2}
+                        y={tooltip.y + 49}
                         fontSize={10}
                         fill={theme === "dark" ? "#aaa" : "#888"}
                         fontFamily={fontFamily}

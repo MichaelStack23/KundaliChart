@@ -1,15 +1,20 @@
 import React from "react";
-import { NorthChartJson, Planet_xx, RashiNo_xx } from "../common";
+import { NorthChartJson, Planet_xx, RashiNo_xx, NumberModeJson } from "../common";
 import { DEFAULT_NORTH_PLANET_COLORS, DEFAULT_NORTH_HOUSE_NUMBER_COLORS } from "./types";
 import { useNorthChartGeometry } from "./useNorthChartGeometry";
 import { NorthChartFrame } from "./NorthChartFrame";
 import { NorthChartOverlay } from "./NorthChartOverlay";
 
+export type ChartMode = "rashi" | "number";
+
 export type NorthIndianChartProps = {
   size?: number;
   chartData: NorthChartJson;
+  numberModeData?: NumberModeJson;
+  numberModeTableIndex?: number;
 
   // layout
+  mode?: ChartMode;
   showRashiNumbers?: boolean;
   showFullPlanetNames?: boolean;
 
@@ -29,6 +34,9 @@ export type NorthIndianChartProps = {
 export function NorthIndianChart({
   size = 460,
   chartData,
+  numberModeData,
+  numberModeTableIndex = 0,
+  mode = "rashi",
   showRashiNumbers = true,
   showFullPlanetNames = false,
   borderColor = "#e37b2d",
@@ -75,6 +83,9 @@ export function NorthIndianChart({
 
         <NorthChartOverlay
           geom={geom}
+          mode={mode}
+          numberModeData={numberModeData}
+          numberModeTableIndex={numberModeTableIndex}
           showRashiNumbers={showRashiNumbers}
           showFullPlanetNames={showFullPlanetNames}
           rashiNumberColors={rashiNumberColorsMap}
