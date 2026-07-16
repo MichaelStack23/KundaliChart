@@ -20,14 +20,21 @@ export function toHouseMapUiForced12(args: {
 }): NorthChartHouseMapUI {
   const { chartData, planetColors, degreeFormat = "floor" } = args;
 
+  const natalHouse = chartData.natalHouse;
+
   const map = {} as NorthChartHouseMapUI;
 
   // defaults (force 12)
   for (let i = 1; i <= 12; i++) {
     const hn = i as HouseNo_xx;
+    // natalHouse is the house where Aries (rashi 1) starts;
+    // remaining houses advance in rashi order, wrapping after Pisces.
+    const defaultRashi = natalHouse
+      ? (((i - natalHouse + 12) % 12) + 1) as RashiNo_xx
+      : (hn as unknown as RashiNo_xx);
     map[hn] = {
       houseNo_xx: hn,
-      rashiNo_xx: hn as unknown as RashiNo_xx,
+      rashiNo_xx: defaultRashi,
       planets: [],
     };
   }
@@ -37,7 +44,9 @@ export function toHouseMapUiForced12(args: {
     const hn = h.houseNo_xx as HouseNo_xx;
 
     // keep rashi (fallback to default already present)
-    const rashiNo = (h.rashiNo_xx ?? map[hn].rashiNo_xx) as RashiNo_xx;
+    const rashiNo = natalHouse
+      ? (((hn - natalHouse + 12) % 12) + 1) as RashiNo_xx
+      : (h.rashiNo_xx ?? map[hn].rashiNo_xx) as RashiNo_xx;
 
     // map planets -> tokens
     const tokens: ChartPlanetToken[] = (h.planets ?? []).map((p, idx) => {

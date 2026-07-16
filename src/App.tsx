@@ -7,34 +7,58 @@ import {
   DEFAULT_RASHI_NUMBER_COLORS,
   type NorthChartJson,
   type NumberModeJson,
+  type NumberModeLabelsJson,
   type NumberModeTable,
 } from "./charts/common";
 import { NorthIndianChart, type ChartMode } from "./charts/north/NorthIndianChart";
-import numberModeDataJson from "./data/numberModeData.json";
+import numberModeDataJson from "./data/northIndianNumberModeAspectTables.json";
+import numberModeLabelsJson from "./data/numberModeLabels.json";
 import rashiModeDataJson from "./data/rashiModeData.json";
 
 const rashiModeData = rashiModeDataJson as NorthChartJson;
 const numberModeData = numberModeDataJson as NumberModeJson;
+const numberModeLabels = numberModeLabelsJson as NumberModeLabelsJson;
 
-// function NumberModeTableView({ table }: { table: NumberModeTable }) {
-//   return (
-//     <section className="numberTable" aria-label={`${table.masterHeading} number mode table`}>
-//       <h2>{table.masterHeading}</h2>
-//       <div className="numberTableScroll">
-//         <table>
-//           <thead><tr>{table.columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead>
-//           <tbody>
-//             {table.rows.map((row) => (
-//               <tr key={row.planet} className={row.planet === "Total" ? "totalRow" : undefined}>
-//                 {table.columns.map((column) => <td key={column.key}>{row[column.key]}</td>)}
-//               </tr>
-//             ))}
-//           </tbody>
-//         </table>
-//       </div>
-//     </section>
-//   );
-// }
+function planetName(planetId: number) {
+  return numberModeLabels.planets.find((planet) => planet.id === planetId)?.name ?? `Planet ${planetId}`;
+}
+
+function NumberModeTableView({ table }: { table: NumberModeTable }) {
+  const totals = numberModeLabels.rashis.map((_, index) =>
+    table.contributors.reduce((total, contributor) => total + (contributor.rashi[index] ?? 0), 0),
+  );
+
+  return (
+    <section className="numberTable" aria-label={`${planetName(table.masterPlanetId)} number mode table`}>
+      <h2>{planetName(table.masterPlanetId)} · Natal House: {table.natalHouse}</h2>
+      <div className="numberTableScroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Planet</th>
+              {numberModeLabels.rashis.map((rashi) => <th key={rashi.id} title={rashi.name}>{rashi.shortName}</th>)}
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {table.contributors.map((contributor) => (
+              <tr key={contributor.planetId}>
+                <td>{planetName(contributor.planetId)}</td>
+                {numberModeLabels.rashis.map((rashi, index) => <td key={rashi.id}>{contributor.rashi[index] ?? 0}</td>)}
+                <td>{contributor.rashi.reduce((total, value) => total + value, 0)}</td>
+              </tr>
+            ))}
+            <tr className="totalRow">
+              <td>Total</td>
+              {numberModeLabels.rashis.map((rashi, index) => <td key={rashi.id}>{totals[index]}</td>)}
+              <td>{totals.reduce((total, value) => total + value, 0)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
 function NumberModeLegend() {
   return (
@@ -82,7 +106,7 @@ export default function App() {
             Reference planet
             <select value={selectedTableIndex} onChange={(event) => setSelectedTableIndex(Number(event.target.value))}>
               {numberModeData.tables.map((table, index) => (
-                <option key={table.masterHeading} value={index}>{table.masterHeading}</option>
+                <option key={`${table.masterPlanetId}-${index}`} value={index}>{planetName(table.masterPlanetId)}</option>
               ))}
             </select>
           </label>
@@ -136,7 +160,7 @@ export default function App() {
         </label>
       </div>
 
-      {/* {mode === "number" && <NumberModeTableView table={numberModeData.tables[selectedTableIndex]} />} */}
+      {mode === "number" && <NumberModeTableView table={numberModeData.tables[selectedTableIndex]} />}
 
       <div className={mode === "number" ? "numberModeChartArea" : undefined}>
         {mode === "number" && <NumberModeLegend />}

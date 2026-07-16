@@ -1,0 +1,27 @@
+{
+  "planets": [
+    { "id": 1, "name": "Sun" },
+    { "id": 2, "name": "Moon" },
+    { "id": 3, "name": "Mars" },
+    { "id": 4, "name": "Mercury" },
+    { "id": 5, "name": "Jupiter" },
+    { "id": 6, "name": "Venus" },
+    { "id": 7, "name": "Saturn" },
+    { "id": 8, "name": "Rahu" },
+    { "id": 9, "name": "Ketu" }
+  ],
+  "rashis": [
+    { "id": 1, "shortName": "Ari", "name": "Aries" },
+    { "id": 2, "shortName": "Tau", "name": "Taurus" },
+    { "id": 3, "shortName": "Gem", "name": "Gemini" },
+    { "id": 4, "shortName": "Can", "name": "Cancer" },
+    { "id": 5, "shortName": "Leo", "name": "Leo" },
+    { "id": 6, "shortName": "Vir", "name": "Virgo" },
+    { "id": 7, "shortName": "Lib", "name": "Libra" },
+    { "id": 8, "shortName": "Sco", "name": "Scorpio" },
+    { "id": 9, "shortName": "Sag", "name": "Sagittarius" },
+    { "id": 10, "shortName": "Cap", "name": "Capricorn" },
+    { "id": 11, "shortName": "Aqu", "name": "Aquarius" },
+    { "id": 12, "shortName": "Pis", "name": "Pisces" }
+  ]
+}

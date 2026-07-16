@@ -89,6 +89,8 @@ export type HouseData = {
 };
 
 export type NorthChartJson = {
+  /** House number where Aries (rashi 1) starts; remaining houses advance in rashi order. */
+  natalHouse?: HouseNo_xx;
   houses: HouseData[];
 };
 
@@ -146,26 +148,31 @@ export const DEFAULT_PLANET_COLORS: Record<Planet_xx, string> = {
 };
 
 // ------------------------------------------- //
-// Number Mode data types (aspect counts table)
+// Number mode data types
+// Labels live in a separate metadata JSON; these IDs make the calculation data portable.
 // ------------------------------------------- //
-export type NumberModeColumn = {
-  key: string;
-  label: string;
-};
-
-export type NumberModeRow = {
-  planet: string;
-  [key: string]: number | string;
+export type NumberModeContributor = {
+  planetId: number;
+  /** Twelve 0/1 values, ordered from Rashi ID 1 through 12. */
+  rashi: number[];
 };
 
 export type NumberModeTable = {
-  masterHeading: string;
-  columns: NumberModeColumn[];
-  rows: NumberModeRow[];
+  masterPlanetId: number;
+  /** House number where Aries (rashi 1) starts; remaining houses advance in rashi order. */
+  natalHouse: HouseNo_xx;
+  contributors: NumberModeContributor[];
 };
 
 export type NumberModeJson = {
+  /** Chart layout this number-mode dataset belongs to. */
+  chartType: "northIndian";
   tables: NumberModeTable[];
+};
+
+export type NumberModeLabelsJson = {
+  planets: Array<{ id: number; name: string }>;
+  rashis: Array<{ id: number; shortName: string; name: string }>;
 };
 
 export const DARK_PLANET_COLORS: Record<Planet_xx, string> = {

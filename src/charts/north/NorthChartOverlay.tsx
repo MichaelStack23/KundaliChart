@@ -130,12 +130,6 @@ function PlanetText({
     );
 }
 
-const RASHI_TO_COLUMN_KEY: Record<number, string> = {
-  1: "ar", 2: "ta", 3: "ge", 4: "ca",
-  5: "le", 6: "vi", 7: "li", 8: "sc",
-  9: "sa", 10: "cp", 11: "aq", 12: "pi",
-};
-
 export type NorthChartOverlayProps = {
   geom: NorthChartGeometry;
   mode?: ChartMode;
@@ -192,24 +186,32 @@ export function NorthChartOverlay({
 
     const OUTER_BOTTOM_PAD = 10;
 
-    const houseNumberColorMap = { ...DEFAULT_NORTH_HOUSE_NUMBER_COLORS, ...(rashiNumberColors ?? {}) };
+    const houseNumberColorMap = { ...DEFAULT_NORTH_HOUSE_NUMBER_COLORS, ...(rashiNumberColors ?? {}) } as Record<number, string>;
 
     const planetColorsMap = theme === "dark" ? DARK_NORTH_PLANET_COLORS : DEFAULT_NORTH_PLANET_COLORS;
 
-    // Number mode: extract totals per house from the selected table's Total row.
+    // Number mode: add the contributor values for each rashi in the selected table.
     const numberModeTotals = useMemo(() => {
       if (!numberModeData?.tables?.length) return null;
       const table = numberModeData.tables[numberModeTableIndex] ?? numberModeData.tables[0];
-      const totalRow = table.rows.find((r) => r.planet === "Total");
-      if (!totalRow) return null;
       const result: Partial<Record<number, number>> = {};
       for (let i = 1; i <= 12; i++) {
-        const colKey = RASHI_TO_COLUMN_KEY[i];
-        const val = totalRow[colKey];
-        result[i] = typeof val === "number" ? val : 0;
+        result[i] = table.contributors.reduce(
+          (total, contributor) => total + (contributor.rashi[i - 1] ?? 0),
+          0,
+        );
       }
       return result;
     }, [numberModeData, numberModeTableIndex]);
+
+    const selectedNumberModeTable = numberModeData?.tables[numberModeTableIndex] ?? numberModeData?.tables[0];
+
+    // In a North Indian chart, natalHouse is where Aries (rashi 1) starts and
+    // every following house advances by one rashi, wrapping after Pisces.
+    const getNumberModeRashi = (houseNo: number) => {
+        const natalHouse = selectedNumberModeTable?.natalHouse ?? 1;
+        return ((houseNo - natalHouse + 12) % 12) + 1;
+    };
 
     const getNumberModeColor = (total: number) => {
       if (total >= 5) return "#f58b5a";
@@ -356,12 +358,16 @@ export function NorthChartOverlay({
             {/* Rashi Numbers / Number Mode Circles */}
             {showRashiNumbers &&
                 HOUSES_xx.map((houseNo, i) => {
-                    const rashiNo = geom.houseMap[houseNo].rashiNo_xx;
+                    const rashiNo = mode === "number"
+                        ? getNumberModeRashi(houseNo)
+                        : geom.houseMap[houseNo].rashiNo_xx;
                     const pt = geom.rashiNoPos[i];
                     const isNumberMode = mode === "number" && numberModeTotals;
 
                     if (isNumberMode) {
-                        const total = numberModeTotals![houseNo] ?? 0;
+                        // The table columns are rashi-based (Aries = 1 through Pisces = 12),
+                        // so read the total using the rashi shown in this house—not its house number.
+                        const total = numberModeTotals![rashiNo] ?? 0;
                         const circleRadius = baseFont * 0.85;
                         const markerPt = geom.houseCenters[i] ?? pt;
                         return (
