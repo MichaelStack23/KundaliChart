@@ -29,7 +29,7 @@ export function NorthIndianChartImage({
 }: NorthIndianChartImageProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const onImageReadyRef = useRef(onImageReady);
-  const notifiedImageSrcRef = useRef<string>();
+  const notifiedImageSrcRef = useRef<string | undefined>(undefined);
   const [imageSrc, setImageSrc] = useState<string>();
   const [error, setError] = useState<string>();
   const size = chartProps.size ?? 460;

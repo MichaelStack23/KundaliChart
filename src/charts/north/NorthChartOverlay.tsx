@@ -3,6 +3,7 @@ import type { RashiNo_xx, HouseNo_xx, ChartPlanetToken, Point, HouseTextZone } f
 import { BASE_FONT_SIZE, BASE_PADDING, CENTER_ZONE_LINE_GAP, CENTER_ZONE_ROW_CAPS, DEFAULT_NORTH_HOUSE_NUMBER_COLORS, HOUSE_TEXT_ZONE_BY_INDEX, LEFT_ZONE_COL_CAPS, LEFT_ZONE_COL_INSET, LEFT_ZONE_LINE_GAP, OUTER_TOP_PAD, RIGHT_ZONE_COL_CAPS, RIGHT_ZONE_COL_INSET, RIGHT_ZONE_LINE_GAP, SUP_FONT_MIN, SUP_FONT_SCALE, SUP_RAISE_SCALE, SUP_X_SHIFT, TOP_ZONE_ROW_CAPS, ZONE_ROW_GAP, ZONE_STEP_X, type NorthChartGeometry } from "./types";
 import { HOUSES_xx } from "../common/types";
 import type { ChartMode } from "./NorthIndianChart";
+import { NUMBER_MARKER_CENTER_INDEX_BY_RASHI_POS_INDEX } from "./northChartStaticGeometry";
 
 // ------------------------------------------------------------
 // Debug toggles
@@ -184,7 +185,9 @@ export function NorthChartOverlay({
                     const pt = geom.rashiNoPos[i];                   // ✅ rashi number position
 
                     if (mode === "number") {
-                        const markerPt = geom.houseCenters[i] ?? pt;
+                        const markerCenterIndex = NUMBER_MARKER_CENTER_INDEX_BY_RASHI_POS_INDEX[i];
+
+                        const markerPt = geom.houseCenters[markerCenterIndex] ?? pt;
                         const total = numberValuesByHouse?.[houseNo] ?? 0;
                         const circleRadius = baseFont * 0.85;
 

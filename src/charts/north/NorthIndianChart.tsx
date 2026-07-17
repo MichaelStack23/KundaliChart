@@ -100,6 +100,8 @@ export const NorthIndianChart = forwardRef<SVGSVGElement, NorthIndianChartProps>
     });
 
     return (
+      <>
+      {/* {JSON.stringify(geom)} */}
       <svg
         ref={ref}
         width={size}
@@ -133,6 +135,7 @@ export const NorthIndianChart = forwardRef<SVGSVGElement, NorthIndianChartProps>
           rashiNumberColors={rashiNumberColors}
         />
       </svg>
+      </>
     );
   },
 );

@@ -105,12 +105,8 @@ export async function exportElementToPdf(
       orientation: "portrait",
     },
     pagebreak: {
-      mode: ["css", "legacy"],
-      avoid: [
-        ".kundliReportChartCard",
-        ".northChartImageOutput",
-        ".northChartReportBlock",
-      ],
+      mode: [],
+      avoid: [],
     },
   };
 

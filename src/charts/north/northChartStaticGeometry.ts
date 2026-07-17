@@ -91,3 +91,27 @@ export const NORTH_HOUSEPOLY_CENTERS: Point[] =
 
 export const NORTH_HOUSEPOLY_CENTERS_BBOX: Point[] =
   NORTH_HOUSEPOLYGONS.map((p) => polygonBBoxCenter(p.points));
+
+  /**
+ * Maps each rashi-label position index to the polygon center index where
+ * number-mode value markers should be drawn.
+ *
+ * NORTH_RASHI_NO_POS contains manually tuned label positions near chart
+ * intersections, while NORTH_HOUSEPOLY_CENTERS contains visual polygon centers.
+ * Their array indexes are not visually aligned, so number markers need this
+ * fixed layout bridge.
+ */
+export const NUMBER_MARKER_CENTER_INDEX_BY_RASHI_POS_INDEX = [
+  6,
+  5,
+  4,
+  3,
+  2,
+  1,
+  0,
+  11,
+  10,
+  9,
+  8,
+  7,
+] as const;
