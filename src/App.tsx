@@ -1,186 +1,264 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState, type ChangeEvent } from "react";
 import "./App.css";
 import {
-  DARK_PLANET_COLORS,
-  DARK_RASHI_NUMBER_COLORS,
   DEFAULT_PLANET_COLORS,
   DEFAULT_RASHI_NUMBER_COLORS,
-  type NorthChartJson,
-  type NumberModeJson,
-  type NumberModeLabelsJson,
-  type NumberModeTable,
+  type HouseNo_xx,
 } from "./charts/common";
-import { NorthIndianChart, type ChartMode } from "./charts/north/NorthIndianChart";
-import numberModeDataJson from "./data/northIndianNumberModeAspectTables.json";
-import numberModeLabelsJson from "./data/numberModeLabels.json";
-import rashiModeDataJson from "./data/rashiModeData.json";
+import { generateNorthChartJson } from "./data/generatorSampleData";
+import pavSampleDataJson from "./data/pavSampleData.json";
+import {
+  NorthIndianChart,
+  type ChartOutputMode,
+} from "./charts/north/NorthIndianChart";
+import { NorthIndianChartImage } from "./charts/north/NorthIndianChartImage";
+import {
+  createPavTableViewModel,
+  Prastarashtakavarga,
+  type PavData,
+} from "./features/prastarashtakavarga";
+import {
+  KundliChartReport,
+  type KundliReportChartItem,
+} from "./features/reporting";
 
-const rashiModeData = rashiModeDataJson as NorthChartJson;
-const numberModeData = numberModeDataJson as NumberModeJson;
-const numberModeLabels = numberModeLabelsJson as NumberModeLabelsJson;
+const HOUSE_LIST: HouseNo_xx[] = [1, 4, 7, 10, 2, 12, 6, 8, 3, 5, 9, 11];
+const pavSampleData = pavSampleDataJson as PavData;
 
-function planetName(planetId: number) {
-  return numberModeLabels.planets.find((planet) => planet.id === planetId)?.name ?? `Planet ${planetId}`;
+type DemoMode =
+  | "pav-svg"
+  | "pav-image"
+  | "rashi-svg"
+  | "rashi-image"
+  | "report-pdf";
+
+function isPavDemo(mode: DemoMode) {
+  return mode.startsWith("pav-");
 }
 
-function NumberModeTableView({ table }: { table: NumberModeTable }) {
-  const totals = numberModeLabels.rashis.map((_, index) =>
-    table.contributors.reduce((total, contributor) => total + (contributor.rashi[index] ?? 0), 0),
-  );
-
-  return (
-    <section className="numberTable" aria-label={`${planetName(table.masterPlanetId)} number mode table`}>
-      <h2>{planetName(table.masterPlanetId)} · Natal House: {table.natalHouse}</h2>
-      <div className="numberTableScroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Planet</th>
-              {numberModeLabels.rashis.map((rashi) => <th key={rashi.id} title={rashi.name}>{rashi.shortName}</th>)}
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {table.contributors.map((contributor) => (
-              <tr key={contributor.planetId}>
-                <td>{planetName(contributor.planetId)}</td>
-                {numberModeLabels.rashis.map((rashi, index) => <td key={rashi.id}>{contributor.rashi[index] ?? 0}</td>)}
-                <td>{contributor.rashi.reduce((total, value) => total + value, 0)}</td>
-              </tr>
-            ))}
-            <tr className="totalRow">
-              <td>Total</td>
-              {numberModeLabels.rashis.map((rashi, index) => <td key={rashi.id}>{totals[index]}</td>)}
-              <td>{totals.reduce((total, value) => total + value, 0)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-function NumberModeLegend() {
-  return (
-    <aside className="numberLegend" aria-label="Number mode legend">
-      <h2><span className="legendSquare indicator" />Indicator</h2>
-      <p><span className="legendDot auspicious" />Auspicious (5–9)</p>
-      <p><span className="legendDot inauspicious" />Inauspicious (0–3)</p>
-      <p><span className="legendDot mixed" />Mixed (4)</p>
-      <h2><span className="legendSquare significator" />Signification</h2>
-      <p><span className="legendDot mother" />Mother</p>
-      <p><span className="legendDot mind" />Mind</p>
-      <p><span className="legendDot eye" />Eye</p>
-    </aside>
-  );
+function outputModeForDemo(mode: DemoMode): ChartOutputMode {
+  return mode.endsWith("-image") || mode === "report-pdf" ? "image" : "svg";
 }
 
 export default function App() {
+  const [demoMode, setDemoMode] = useState<DemoMode>("pav-svg");
   const [size, setSize] = useState(430);
-  const [mode, setMode] = useState<ChartMode>("rashi");
-  const [selectedTableIndex, setSelectedTableIndex] = useState(0);
   const [showRashiNumbers, setShowRashiNumbers] = useState(true);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [interactiveMode, setInteractiveMode] = useState(false);
-  const [zoomEnabled, setZoomEnabled] = useState(false);
+  const [imageScale, setImageScale] = useState<2 | 3>(2);
 
-  useEffect(() => {
-    document.body.classList.toggle("dark", theme === "dark");
-  }, [theme]);
+  // ONE knob for old/debug rashi charts
+  const [planetsPerHouse, setPlanetsPerHouse] = useState(9);
+
+  // Old renderer demo: 12 different NorthChartJson objects.
+  const chartsByHouse = useMemo(() => {
+    return HOUSE_LIST.map((houseNo, idx) =>
+      generateNorthChartJson({
+        planetsPerHouse,
+        targetHouseNo: houseNo,
+        seed: 10 + idx,
+      }),
+    );
+  }, [planetsPerHouse]);
+
+  const pavReportViewModels = useMemo(
+    () => pavSampleData.tables.slice(0, 2).map(createPavTableViewModel),
+    [],
+  );
+
+  const reportCharts = useMemo<KundliReportChartItem[]>(() => {
+    const rashiCharts: KundliReportChartItem[] = [
+      {
+        id: "rashi-lagna",
+        title: "Lagna Rashi Chart",
+        subtitle: "Original polygon renderer with planets and rashi numbers",
+        mode: "rashi",
+        chartData: chartsByHouse[0],
+      },
+      {
+        id: "rashi-moon",
+        title: "Moon Reference Chart",
+        subtitle: "Second rashi-mode chart on the same A4 page",
+        mode: "rashi",
+        chartData: chartsByHouse[1],
+      },
+    ];
+
+    const numberCharts: KundliReportChartItem[] = pavReportViewModels.map(
+      (viewModel, index) => ({
+        id: `pav-${viewModel.masterPlanetId}-${index}`,
+        title: viewModel.title,
+        subtitle:
+          index === 0
+            ? "Prepared PAV totals passed to number mode"
+            : "Second number-mode chart on the same A4 page",
+        mode: "number",
+        chartData: viewModel.chartData,
+      }),
+    );
+
+    return [...rashiCharts, ...numberCharts];
+  }, [chartsByHouse, pavReportViewModels]);
+
+  const isPav = isPavDemo(demoMode);
+  const isReport = demoMode === "report-pdf";
+  const chartOutputMode = outputModeForDemo(demoMode);
+  const isImageOutput = chartOutputMode === "image";
 
   return (
-    <main className="page">
+    <div className="page">
       <h1>North Indian Chart</h1>
 
       <div className="controls">
         <label>
-          Display mode
-          <select value={mode} onChange={(event) => setMode(event.target.value as ChartMode)}>
-            <option value="rashi">Rashi</option>
-            <option value="number">Number</option>
+          Demo
+          <select
+            value={demoMode}
+            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+              setDemoMode(event.target.value as DemoMode)
+            }
+          >
+            <option value="pav-svg">PAV table + number chart — SVG</option>
+            <option value="pav-image">PAV table + number chart — PNG image</option>
+            <option value="rashi-svg">Original rashi chart debug grid — SVG</option>
+            <option value="rashi-image">Original rashi chart debug grid — PNG image</option>
+            <option value="report-pdf">A4 PDF report — mixed rashi + number charts</option>
           </select>
         </label>
 
-        {mode === "number" && (
+        {!isReport && (
           <label>
-            Reference planet
-            <select value={selectedTableIndex} onChange={(event) => setSelectedTableIndex(Number(event.target.value))}>
-              {numberModeData.tables.map((table, index) => (
-                <option key={`${table.masterPlanetId}-${index}`} value={index}>{planetName(table.masterPlanetId)}</option>
-              ))}
-            </select>
+            Size: {size}px
+            <input
+              type="range"
+              min={220}
+              max={520}
+              value={size}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                setSize(Number(event.target.value))
+              }
+            />
           </label>
         )}
 
-        <label>
-          Size: {size}px
-          <input
-            type="range"
-            min={220}
-            max={520}
-            value={size}
-            onChange={(event) => setSize(Number(event.target.value))}
-          />
-        </label>
+        {!isPav && (
+          <label>
+            Planets/House: {planetsPerHouse}
+            <input
+              type="range"
+              min={1}
+              max={9}
+              value={planetsPerHouse}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                setPlanetsPerHouse(Number(event.target.value))
+              }
+            />
+          </label>
+        )}
+
+        {isImageOutput && (
+          <label>
+            PNG scale
+            <select
+              value={imageScale}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                setImageScale(Number(event.target.value) as 2 | 3)
+              }
+            >
+              <option value={2}>2x — normal report</option>
+              <option value={3}>3x — high-resolution print</option>
+            </select>
+          </label>
+        )}
 
         <label className="checkbox">
           <input
             type="checkbox"
             checked={showRashiNumbers}
-            onChange={(event) => setShowRashiNumbers(event.target.checked)}
+            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+              setShowRashiNumbers(event.target.checked)
+            }
           />
-          Show {mode === "number" ? "number totals" : "rashi numbers"}
-        </label>
-
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={theme === "dark"}
-            onChange={(event) => setTheme(event.target.checked ? "dark" : "light")}
-          />
-          Dark mode
-        </label>
-
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={interactiveMode}
-            onChange={(event) => setInteractiveMode(event.target.checked)}
-          />
-          Interactive mode
-        </label>
-
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={zoomEnabled}
-            onChange={(event) => setZoomEnabled(event.target.checked)}
-          />
-          Zoom enabled
+          Show rashi numbers
         </label>
       </div>
 
-      {mode === "number" && <NumberModeTableView table={numberModeData.tables[selectedTableIndex]} />}
-
-      <div className={mode === "number" ? "numberModeChartArea" : undefined}>
-        {mode === "number" && <NumberModeLegend />}
-        <div className="chartWrap" style={{ width: size + 20 }}>
-          <NorthIndianChart
-            size={size}
-            mode={mode}
-            chartData={rashiModeData}
-            numberModeData={mode === "number" ? numberModeData : undefined}
-            numberModeTableIndex={selectedTableIndex}
-            showRashiNumbers={showRashiNumbers}
-            planetColors={theme === "dark" ? DARK_PLANET_COLORS : DEFAULT_PLANET_COLORS}
-            rashiNumberColors={theme === "dark" ? DARK_RASHI_NUMBER_COLORS : DEFAULT_RASHI_NUMBER_COLORS}
-            theme={theme}
-            interactive={interactiveMode}
-            zoomEnabled={zoomEnabled}
-            panEnabled
-          />
+      {isImageOutput && !isReport && (
+        <div className="imageModeNotice">
+          This preview is a real PNG <code>&lt;img&gt;</code> generated from the same SVG chart.
+          Right-click it to test image actions. Report CSS prevents chart page splitting.
         </div>
-      </div>
-    </main>
+      )}
+
+      {isReport ? (
+        <KundliChartReport
+          charts={reportCharts}
+          reportTitle="Kundli Multi-Chart Report"
+          reportSubtitle="Two rashi-mode charts and two PAV number-mode charts on one A4 page"
+          filename="kundli-mixed-chart-report.pdf"
+          chartSize={300}
+          imageScale={imageScale}
+          html2CanvasScale={2}
+          showRashiNumbers={showRashiNumbers}
+        />
+      ) : isPav ? (
+        <Prastarashtakavarga
+          data={pavSampleData}
+          chartSize={size}
+          showRashiNumbers={showRashiNumbers}
+          chartOutputMode={chartOutputMode}
+          imageScale={imageScale}
+        />
+      ) : (
+        <>
+          <div
+            className="rashiDebugGrid"
+            style={{
+              gridTemplateColumns: `repeat(4, minmax(${size + 20}px, 5fr))`,
+            }}
+          >
+            {HOUSE_LIST.map((houseNo, idx) => {
+              const commonChartProps = {
+                size,
+                chartData: chartsByHouse[idx],
+                showRashiNumbers,
+                planetColors: DEFAULT_PLANET_COLORS,
+                rashiNumberColors: DEFAULT_RASHI_NUMBER_COLORS,
+              };
+
+              return (
+                <div
+                  key={houseNo}
+                  className="rashiDebugCard northChartReportBlock"
+                  style={{ width: size + 20 }}
+                >
+                  <div className="rashiDebugTitle">
+                    <b>House {houseNo}</b> (planetsPerHouse={planetsPerHouse})
+                  </div>
+
+                  {chartOutputMode === "image" ? (
+                    <NorthIndianChartImage
+                      {...commonChartProps}
+                      mode="rashi"
+                      imageScale={imageScale}
+                      alt={`North Indian rashi chart debug for house ${houseNo}`}
+                    />
+                  ) : (
+                    <NorthIndianChart {...commonChartProps} mode="rashi" />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="note">
+            <p>
+              This uses the original chart data contract. PAV number mode still uses a separate
+              adapter and passes prepared chart data only. SVG and PNG previews share the same
+              polygon renderer.
+            </p>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

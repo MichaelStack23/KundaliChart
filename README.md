@@ -1,46 +1,169 @@
-# Getting Started with Create React App
+# Kundli Chart - PAV + PNG Image + html2pdf Report
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+This project keeps the original polygon-based `NorthIndianChart` as the base SVG renderer. It adds PAV number mode through a separate adapter layer, a reusable PNG image wrapper, and an A4 `html2pdf.js` reporting example containing multiple charts from both content modes.
 
-## Available Scripts
+## App dropdown previews
 
-In the project directory, you can run:
+`App.tsx` provides five explicit preview options:
 
-### `npm start`
+1. PAV table + number chart — SVG
+2. PAV table + number chart — PNG image
+3. Original rashi chart debug grid — SVG
+4. Original rashi chart debug grid — PNG image
+5. A4 PDF report — mixed rashi + number charts
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+PNG/report modes also expose a 2x / 3x chart-image scale selector.
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+## Architecture
 
-### `npm test`
+### Content mode
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```ts
+type ChartMode = "rashi" | "number";
+```
 
-### `npm run build`
+- `rashi`: original planets/rashi chart
+- `number`: prepared numeric chart such as PAV totals
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+### Output mode
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```ts
+type ChartOutputMode = "svg" | "image";
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+- `svg`: direct interactive SVG renderer
+- `image`: flattened PNG `<img>` generated from the same SVG
 
-### `npm run eject`
+PAV calculations and PDF generation remain outside `NorthIndianChart`.
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+## PAV flow
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+```txt
+PAV raw table data
+  -> pavCalculations.ts
+  -> row totals + rashi column totals
+  -> natalHouse mapping
+  -> NorthNumberChartJson
+  -> NorthIndianChart mode="number"
+```
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+## Image export flow
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+```txt
+NorthIndianChart SVG
+  -> offscreen rendered SVG
+  -> wait for document.fonts.ready
+  -> clone + inline critical computed styles
+  -> canvas at 2x or 3x scale
+  -> PNG data URL
+  -> normal <img>
+```
 
-## Learn More
+## PDF reporting flow
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+```txt
+2 rashi chart models + 2 prepared PAV number chart models
+  -> NorthIndianChartImage for every chart
+  -> wait until every generated <img> has loaded
+  -> fixed A4 report DOM
+  -> html2pdf.js
+  -> downloaded PDF
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+The demo report intentionally contains four charts on one A4 portrait page:
+
+- 2 rashi-mode charts
+- 2 PAV number-mode charts
+
+The PDF button stays disabled until all four PNG chart images have loaded.
+
+## Export safety implemented
+
+- `NorthIndianChart` uses `forwardRef<SVGSVGElement, ...>`.
+- Root SVG includes `xmlns="http://www.w3.org/2000/svg"`.
+- Gradients use React `useId()` instead of a shared hardcoded ID.
+- SVG presentation attributes remain inline; critical computed styles are copied before serialization.
+- PNG generation waits for `document.fonts.ready`.
+- Source SVG renders offscreen and does not use `display: none`.
+- Image/report CSS uses `break-inside: avoid` and `page-break-inside: avoid`.
+- PNG scale defaults to 2 and supports 3 for higher-resolution print.
+- Report readiness is based on the final PNG `<img>` `load` event.
+- The report root uses a fixed A4 aspect ratio and a 2-column layout.
+- html2pdf waits for all images and fonts again before export.
+
+## Main image files
+
+```txt
+src/charts/north/NorthIndianChart.tsx
+src/charts/north/NorthIndianChartImage.tsx
+src/charts/north/NorthIndianChartImage.css
+src/charts/north/svgElementToPngDataUrl.ts
+```
+
+## Main reporting files
+
+```txt
+src/features/reporting/KundliChartReport.tsx
+src/features/reporting/KundliChartReport.css
+src/features/reporting/reportPdf.ts
+src/features/reporting/index.ts
+```
+
+## Usage
+
+### Direct SVG rashi chart
+
+```tsx
+<NorthIndianChart mode="rashi" chartData={rashiChartData} />
+```
+
+### PNG PAV number chart
+
+```tsx
+<NorthIndianChartImage
+  mode="number"
+  chartData={pavNumberChartData}
+  imageScale={2}
+/>
+```
+
+### Mixed A4 report
+
+```tsx
+<KundliChartReport
+  charts={reportCharts}
+  filename="kundli-report.pdf"
+  chartSize={300}
+  imageScale={2}
+  html2CanvasScale={2}
+/>
+```
+
+Each `charts` entry is already normalized for the chart renderer:
+
+```ts
+type KundliReportChartItem =
+  | { id: string; title: string; mode: "rashi"; chartData: NorthChartJson }
+  | { id: string; title: string; mode: "number"; chartData: NorthNumberChartJson };
+```
+
+Raw PAV data is not passed to the report chart renderer.
+
+## PAV contributor ID 8
+
+For traditional PAV, contributor `8` is currently mapped to `Lagna` in:
+
+```txt
+src/features/prastarashtakavarga/pavConstants.ts
+```
+
+Change only that mapping if the backend contract uses another meaning.
+
+## Run
+
+```bash
+npm install
+npm start
+```
+
+Select **A4 PDF report — mixed rashi + number charts** in the App dropdown, wait for the readiness count, then click **Download A4 PDF**.

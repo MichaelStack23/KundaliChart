@@ -49,7 +49,6 @@ export const RashiShortNames_xx: Record<RashiNo_xx, string> = {
   12: "Pis"
 };
 
-
 // Display Names (Replace these values for other languages)
 export const PlanetFullNames_xx: Record<Planet_xx, string> = {
   Sun: "Sun",
@@ -75,6 +74,19 @@ export const PlanetShortNames_xx: Record<Planet_xx, string> = {
   Ketu: "Ke"
 };
 
+export type PlanetId_xx = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export const PlanetById_xx: Record<PlanetId_xx, Planet_xx> = {
+  1: "Sun",
+  2: "Moon",
+  3: "Mars",
+  4: "Mercury",
+  5: "Jupiter",
+  6: "Venus",
+  7: "Saturn",
+  8: "Rahu",
+  9: "Ketu"
+};
+
 // JSON data
 export type HousePlanet = {
   planet: Planet_xx;
@@ -89,9 +101,18 @@ export type HouseData = {
 };
 
 export type NorthChartJson = {
-  /** House number where Aries (rashi 1) starts; remaining houses advance in rashi order. */
-  natalHouse?: HouseNo_xx;
   houses: HouseData[];
+};
+
+// Prepared numeric chart data. This is intentionally NOT raw PAV data.
+export type NumberHouseData = {
+  houseNo_xx: HouseNo_xx;
+  rashiNo_xx: RashiNo_xx;
+  value: number;
+};
+
+export type NorthNumberChartJson = {
+  houses: NumberHouseData[];
 };
 
 //-------------------------------------------//
@@ -117,74 +138,16 @@ export type NorthChartHouseUI = {
 export type NorthChartHouseMapUI = Record<HouseNo_xx, NorthChartHouseUI>;
 //-------------------------------------------//
 
-
-// /**
-//  * Data you provide from outside (JSON / DB).
-//  * Example:
-//  * { planet: "Sun", houseNo: 1, degree: 123.45 }
-//  */
-// export type PlanetPlacementItem = {
-//   planet: Planet_xx;
-//   houseNo_xx: HouseNo_xx;
-//   degree?: Degree;
-//   isRetrograde?: boolean;
-//   label?: string;
-// };
-
-// export type PlanetPlacementsByPlanet = Partial<Record<Planet_xx, PlanetPlacementItem>>;
-
-
-
 export const DEFAULT_PLANET_COLORS: Record<Planet_xx, string> = {
-  Sun: "#ff9900",
-  Moon: "#6B7279",
-  Mars: "#FF5733",
-  Mercury: "#1E90FF",
-  Jupiter: "#FFD700",
-  Venus: "#FF69B4",
-  Saturn: "#8B4513",
-  Rahu: "#4682B4",
-  Ketu: "#32CD32",
-};
-
-// ------------------------------------------- //
-// Number mode data types
-// Labels live in a separate metadata JSON; these IDs make the calculation data portable.
-// ------------------------------------------- //
-export type NumberModeContributor = {
-  planetId: number;
-  /** Twelve 0/1 values, ordered from Rashi ID 1 through 12. */
-  rashi: number[];
-};
-
-export type NumberModeTable = {
-  masterPlanetId: number;
-  /** House number where Aries (rashi 1) starts; remaining houses advance in rashi order. */
-  natalHouse: HouseNo_xx;
-  contributors: NumberModeContributor[];
-};
-
-export type NumberModeJson = {
-  /** Chart layout this number-mode dataset belongs to. */
-  chartType: "northIndian";
-  tables: NumberModeTable[];
-};
-
-export type NumberModeLabelsJson = {
-  planets: Array<{ id: number; name: string }>;
-  rashis: Array<{ id: number; shortName: string; name: string }>;
-};
-
-export const DARK_PLANET_COLORS: Record<Planet_xx, string> = {
-  Sun: "#FFA726",
-  Moon: "#9E9E9E",
-  Mars: "#FF7043",
-  Mercury: "#42A5F5",
-  Jupiter: "#FFEE58",
-  Venus: "#F06292",
-  Saturn: "#A1887F",
-  Rahu: "#64B5F6",
-  Ketu: "#81C784",
+  Sun: "#2f6bff",
+  Moon: "#2f6bff",
+  Mars: "#2f6bff",
+  Mercury: "#2f6bff",
+  Jupiter: "#2f6bff",
+  Venus: "#2f6bff",
+  Saturn: "#2f6bff",
+  Rahu: "#2f6bff",
+  Ketu: "#2f6bff",
 };
 
 export const DEFAULT_RASHI_NUMBER_COLORS: Record<RashiNo_xx, string> = {
@@ -200,19 +163,4 @@ export const DEFAULT_RASHI_NUMBER_COLORS: Record<RashiNo_xx, string> = {
   10: "#ff001e",
   11: "#ff001e",
   12: "#ff001e",
-};
-
-export const DARK_RASHI_NUMBER_COLORS: Record<RashiNo_xx, string> = {
-  1: "#ff5252",
-  2: "#ff5252",
-  3: "#ff5252",
-  4: "#ff5252",
-  5: "#ff5252",
-  6: "#ff5252",
-  7: "#ff5252",
-  8: "#ff5252",
-  9: "#ff5252",
-  10: "#ff5252",
-  11: "#ff5252",
-  12: "#ff5252",
 };

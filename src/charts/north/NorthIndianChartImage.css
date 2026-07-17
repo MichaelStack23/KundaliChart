@@ -1,0 +1,62 @@
+.northChartImageSource {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.northChartImageOutput {
+  display: inline-block;
+  vertical-align: top;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.northChartImageOutput img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.northChartImageStatus {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  color: #64748b;
+  background: #ffffff;
+  font-size: 13px;
+}
+
+.northChartImageError {
+  padding: 16px;
+  color: #b42318;
+  border: 1px solid #fecdca;
+}
+
+.report-chart,
+.reportChart,
+.northChartReportBlock {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media print {
+  .northChartImageOutput,
+  .northChartImageOutput img,
+  .report-chart,
+  .reportChart,
+  .northChartReportBlock {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .northChartImageOutput img {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
